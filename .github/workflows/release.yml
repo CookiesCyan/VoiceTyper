@@ -1,12 +1,15 @@
-# Push a tag like v1.0.1 to build the exe and publish it. Installed copies then update themselves.
+# Raise <Version> in VoiceTyper.csproj and push to main to publish a new version.
+# Pushes that don't change the version are ignored. Installed copies update themselves.
 name: Release
 
 on:
   push:
-    tags: ["v*"]
+    branches: [main]
 
 permissions:
   contents: write
+
+concurrency: release
 
 jobs:
   release:
@@ -14,15 +17,25 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
+      - name: Check whether this version is already released
+        id: version
+        run: |
+          version=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' VoiceTyper.csproj)
+          [ -n "$version" ] || { echo "No <Version> in VoiceTyper.csproj"; exit 1; }
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          released=$(gh release list --limit 1000 --json tagName --jq "any(.[]; .tagName == \"v$version\")")
+          echo "released=$released" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-dotnet@v4
+        if: steps.version.outputs.released == 'false'
         with:
           dotnet-version: 11.0.x
-      - run: >
-          dotnet publish VoiceTyper.csproj -c Release -o publish
-          -p:Version="${GITHUB_REF_NAME#v}"
-          -p:ReleaseUrl="https://api.github.com/repos/${GITHUB_REPOSITORY}/releases/latest"
-      - run: gh release create "$GITHUB_REF_NAME" publish/VoiceTyper.exe --title "$GITHUB_REF_NAME" --generate-notes
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Build
+        if: steps.version.outputs.released == 'false'
+        run: dotnet publish VoiceTyper.csproj -c Release -o publish -p:ReleaseUrl="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest"
+      - name: Publish
+        if: steps.version.outputs.released == 'false'
+        run: gh release create "${{ steps.version.outputs.tag }}" publish/VoiceTyper.exe --target "$GITHUB_SHA" --title "${{ steps.version.outputs.tag }}" --generate-notes
