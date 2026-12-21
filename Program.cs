@@ -1,0 +1,45 @@
+using System.Windows;
+using System.Windows.Forms;
+
+namespace VoiceTyper;
+
+static class Program
+{
+    const string ShowEvent = "VoiceTyper.Show";
+
+    [STAThread]
+    static void Main(string[] args)
+    {
+        WindowsFormsSynchronizationContext.AutoInstall = false;
+        ApplicationConfiguration.Initialize();
+        var app = new System.Windows.Application { ShutdownMode = ShutdownMode.OnExplicitShutdown, ThemeMode = ThemeMode.Dark };
+
+        if (args is ["--selftest", var wav, var folder])
+        {
+            app.Startup += (_, _) => SelfTest.Run(wav, folder);
+            app.Run();
+            return;
+        }
+
+        var updated = args is ["--updated", _, ..];
+        if (updated) Updater.FinishUpdate(int.Parse(args[1]));
+
+        using var mutex = new Mutex(true, "VoiceTyper.SingleInstance", out var first);
+        using var show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowEvent);
+        if (!first)
+        {
+            show.Set(); // the copy that is already running opens its window
+            return;
+        }
+
+        app.Startup += (_, _) =>
+        {
+            var controller = new Controller(Settings.Load());
+            controller.Start();
+            if (updated) controller.NotifyUpdated();
+            ThreadPool.RegisterWaitForSingleObject(show, (_, _) => app.Dispatcher.BeginInvoke(controller.ShowWindow), null, -1, false);
+            if (!args.Contains("--tray")) controller.ShowWindow();
+        };
+        app.Run();
+    }
+}

@@ -1,0 +1,221 @@
+<Window x:Class="VoiceTyper.MainWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Voice Typer" Width="860" Height="600" MinWidth="720" MinHeight="520"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14">
+    <Window.Resources>
+        <SolidColorBrush x:Key="Panel" Color="#1B2422" />
+        <SolidColorBrush x:Key="Line" Color="#2D3A37" />
+        <SolidColorBrush x:Key="Muted" Color="#9DB0AB" />
+
+        <Style x:Key="PageTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Margin" Value="0,0,0,20" />
+        </Style>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style x:Key="Hint" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+        </Style>
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}" />
+            <Setter Property="BorderBrush" Value="{StaticResource Line}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="18,14" />
+            <Setter Property="Margin" Value="0,0,0,10" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Background="#121816" TextElement.Foreground="#EAF2F0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="200" />
+            <ColumnDefinition />
+        </Grid.ColumnDefinitions>
+
+        <DockPanel Background="{StaticResource Panel}">
+            <TextBlock DockPanel.Dock="Top" Text="Voice Typer" FontSize="17" FontWeight="SemiBold" Margin="20,22,0,18" />
+            <Button DockPanel.Dock="Bottom" Content="Exit app" Margin="12" HorizontalAlignment="Stretch" Click="ExitClick" />
+            <ListBox x:Name="Nav" Background="Transparent" BorderThickness="0" Margin="8,0" SelectionChanged="NavChanged">
+                <ListBoxItem Content="Home" Padding="12,9" />
+                <ListBoxItem Content="Voice" Padding="12,9" />
+                <ListBoxItem Content="Models" Padding="12,9" />
+                <ListBoxItem Content="Shortcut and app" Padding="12,9" />
+                <ListBoxItem Content="History" Padding="12,9" />
+            </ListBox>
+        </DockPanel>
+
+        <Grid x:Name="Pages" Grid.Column="1">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,22">
+                <StackPanel>
+                    <TextBlock x:Name="HomeTitle" Style="{StaticResource PageTitle}" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="How it works" />
+                            <TextBlock x:Name="HowTo" Style="{StaticResource Hint}" LineHeight="21" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Try it here" />
+                            <TextBox x:Name="TryBox" Height="96" Margin="0,10" TextWrapping="Wrap" AcceptsReturn="True"
+                                     VerticalScrollBarVisibility="Auto" />
+                            <StackPanel Orientation="Horizontal">
+                                <Button x:Name="TalkButton" Width="130" Click="TalkClick" />
+                                <Button Content="Clear" Margin="8,0,0,0" Click="ClearTryClick" />
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition /><ColumnDefinition /><ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource Hint}" Text="Microphone" />
+                                <TextBlock x:Name="SummaryMic" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="0,0,12,0">
+                                <TextBlock Style="{StaticResource Hint}" Text="Language" />
+                                <TextBlock x:Name="SummaryLanguage" />
+                            </StackPanel>
+                            <StackPanel Grid.Column="2">
+                                <TextBlock Style="{StaticResource Hint}" Text="Model" />
+                                <TextBlock x:Name="SummaryModel" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,22">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Voice" />
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource Label}" Text="Microphone" />
+                            <ComboBox x:Name="MicBox" Margin="0,10" HorizontalAlignment="Stretch" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" DropDownOpened="MicDropDownOpened" SelectionChanged="MicChanged" />
+                            <DockPanel>
+                                <Button x:Name="MeterButton" Content="Test microphone" Width="150" Click="MeterClick" />
+                                <ProgressBar x:Name="MeterBar" Maximum="1" Height="6" Margin="16,0,0,0" VerticalAlignment="Center"
+                                             Background="{StaticResource Line}" />
+                            </DockPanel>
+                            <TextBlock x:Name="MeterHint" Style="{StaticResource Hint}" Margin="0,8,0,0"
+                                       Text="Start the test and talk. The bar should move." />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <ComboBox x:Name="LanguageBox" DockPanel.Dock="Right" Width="170" DisplayMemberPath="Label"
+                                      SelectedValuePath="Value" SelectionChanged="LanguageChanged" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource Label}" Text="Language you speak" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Picking it works better than auto-detect for short sentences." />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <CheckBox x:Name="TranslateBox" Click="OptionClick">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Translate to English" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Speak any language and get English text. Use Small or Base, Large v3 Turbo isn't made for translating." />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock x:Name="PauseLabel" Style="{StaticResource Label}" />
+                            <TextBlock Style="{StaticResource Hint}" Text="Raise it if you get cut off while thinking." />
+                            <Slider x:Name="PauseSlider" Minimum="0.5" Maximum="5" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                                    Margin="0,8,0,0" ValueChanged="PauseChanged" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,22">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Models" />
+                    <TextBlock Style="{StaticResource Hint}" Margin="0,-12,0,16"
+                               Text="Models turn your speech into text on this PC. Each one downloads once and then works offline." />
+                    <StackPanel x:Name="ModelList" />
+                </StackPanel>
+            </ScrollViewer>
+
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="28,22">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource PageTitle}" Text="Shortcut and app" />
+                    <Border Style="{StaticResource Card}">
+                        <DockPanel>
+                            <Button x:Name="HotkeyButton" DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Click="HotkeyClick"
+                                    PreviewKeyDown="HotkeyKeyDown" LostKeyboardFocus="HotkeyLostFocus" />
+                            <StackPanel Margin="0,0,16,0">
+                                <TextBlock Style="{StaticResource Label}" Text="Shortcut" />
+                                <TextBlock x:Name="HotkeyHint" Style="{StaticResource Hint}" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <CheckBox x:Name="CopyBox" Click="OptionClick">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Copy the text instead of typing it" />
+                                <TextBlock Style="{StaticResource Hint}" Text="For apps and games that block automatic typing. You paste with Ctrl+V." />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <CheckBox x:Name="StartupBox" Click="StartupClick">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Start with Windows" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Starts hidden near the clock. If you move the exe, turn this off and on again." />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <DockPanel>
+                                <Button x:Name="UpdateButton" DockPanel.Dock="Right" MinWidth="170" VerticalAlignment="Center" Click="UpdateClick" />
+                                <StackPanel Margin="0,0,16,0">
+                                    <TextBlock x:Name="VersionLabel" Style="{StaticResource Label}" />
+                                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource Hint}" />
+                                </StackPanel>
+                            </DockPanel>
+                            <CheckBox x:Name="AutoUpdateBox" Content="Install updates automatically" Margin="0,8,0,0" Click="OptionClick" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+
+            <DockPanel Margin="28,22">
+                <DockPanel DockPanel.Dock="Top">
+                    <Button DockPanel.Dock="Right" Content="Clear all" VerticalAlignment="Top" Click="ClearHistoryClick" />
+                    <TextBlock Style="{StaticResource PageTitle}" Text="History" />
+                </DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}" Margin="0,-12,0,16"
+                           Text="Your last 50 texts. They are only kept until you exit the app." />
+                <TextBlock x:Name="NoHistory" DockPanel.Dock="Top" Style="{StaticResource Hint}" Text="Nothing here yet." />
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="HistoryList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource Card}">
+                                    <DockPanel>
+                                        <Button DockPanel.Dock="Right" Content="Copy" VerticalAlignment="Top" Click="CopyHistoryClick" />
+                                        <TextBlock DockPanel.Dock="Left" Text="{Binding When}" Foreground="{StaticResource Muted}" Width="52" />
+                                        <TextBlock Text="{Binding Text}" TextWrapping="Wrap" Margin="0,0,16,0" />
+                                    </DockPanel>
+                                </Border>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </DockPanel>
+        </Grid>
+    </Grid>
+</Window>
