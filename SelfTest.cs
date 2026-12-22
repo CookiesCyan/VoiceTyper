@@ -105,7 +105,7 @@ static class SelfTest
             Background = Brushes.SlateGray, Width = 600, Height = 150, Title = "Voice Typer self test",
         };
         backdrop.Show();
-        var before = Native.GetForegroundWindow();
+        var focused = false;
 
         async Task Picture(string name, int waitMs)
         {
@@ -114,6 +114,7 @@ static class SelfTest
             overlay.Topmost = false;
             overlay.Topmost = true; // above the backdrop
             await Task.Delay(waitMs);
+            focused |= Native.GetForegroundWindow() == new WindowInteropHelper(overlay).Handle;
             var a = overlay.PointToScreen(new Point(0, 0));
             var b = overlay.PointToScreen(new Point(overlay.Width, overlay.Height));
             using var picture = new System.Drawing.Bitmap((int)(b.X - a.X), (int)(b.Y - a.Y));
@@ -136,7 +137,7 @@ static class SelfTest
         log.Add($"{(overlay.IsVisible ? "FAIL" : "ok")}: status bar hides itself");
         overlay.ShowStatus(Status.Listening, "Listening", "Ctrl+Alt+V to stop");
         await Picture("silent", 3300);
-        log.Add($"{(Native.GetForegroundWindow() == before ? "ok" : "FAIL")}: status bar never takes focus");
+        log.Add($"{(focused ? "FAIL" : "ok")}: status bar never takes focus");
         overlay.Close();
         backdrop.Close();
     }
