@@ -30,6 +30,11 @@ static class Native
         SetWindowLongPtr(hwnd, exStyle, GetWindowLongPtr(hwnd, exStyle) | noActivate | toolWindow | transparent);
     }
 
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
+
+    // Windows 11 only, older versions ignore it. The colour is 0xBBGGRR.
+    public static void SetTitleBarColor(IntPtr hwnd, int color) => DwmSetWindowAttribute(hwnd, 35, ref color, sizeof(int));
+
     const uint KeyUp = 0x2, Unicode = 0x4;
     static readonly int[] ModifierKeys = [0x10, 0x11, 0x12, 0x5B, 0x5C];
 

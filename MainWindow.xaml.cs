@@ -2,12 +2,16 @@ using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
 
 namespace VoiceTyper;
 
 partial class MainWindow : Window
 {
-    const string HotkeyHelp = "Works in every app. Click the button, then press the keys you want.";
+    const string HotkeyHelp = "Click the keys, then press the ones you want.";
+    const string MeterHelp = "Press Test and talk. The bars should light up.";
 
     readonly Controller controller;
     readonly Settings settings;
@@ -16,6 +20,8 @@ partial class MainWindow : Window
     bool capturing;
     string? downloading;
     TextBlock? downloadText;
+    ProgressBar? downloadBar;
+    double meterLevel;
 
     public MainWindow(Controller controller)
     {
@@ -23,6 +29,9 @@ partial class MainWindow : Window
         settings = controller.Settings;
         InitializeComponent();
 
+        for (var i = 0; i < 32; i++) MeterBars.Children.Add(new Border { CornerRadius = new CornerRadius(2), Margin = new Thickness(2, 0, 2, 0) });
+        ShowMeter(0);
+        MeterHint.Text = MeterHelp;
         FillMicrophones();
         LanguageBox.ItemsSource = Settings.Languages;
         LanguageBox.SelectedValue = settings.Language;
@@ -39,6 +48,8 @@ partial class MainWindow : Window
         controller.History.CollectionChanged += (_, _) => ShowHistoryHint();
         controller.StateChanged += () => { if (controller.Recording) StopMeter(); Refresh(); };
 
+        controller.Level += ShowLevel;
+
         ready = true;
         ShowHistoryHint();
         RefreshModels();
@@ -46,18 +57,56 @@ partial class MainWindow : Window
         Nav.SelectedIndex = 0;
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        Native.SetTitleBarColor(new WindowInteropHelper(this).Handle, 0x141211); // same as the sidebar
+    }
+
     void Refresh()
     {
-        HomeTitle.Text = controller.Recording ? "Listening..." : controller.Busy ? "Working on it..." : $"Press {settings.Hotkey} and talk";
-        HowTo.Text = $"1. Click a text box in any app.\n2. Press {settings.Hotkey} and talk.\n3. Stop talking. The text is "
-            + (settings.CopyOnly ? "copied, paste it with Ctrl+V." : "typed for you. It never presses Enter.");
-        TalkButton.Content = controller.Recording ? "Stop" : "Start talking";
-        TalkButton.IsEnabled = controller.Recording || !controller.Busy;
+        RefreshTalk(controller.Recording, controller.Busy);
+        HowTo.Text = settings.CopyOnly
+            ? "Then talk. When you stop, the text is copied and you paste it with Ctrl+V."
+            : "Then talk. When you stop, the text is typed for you. It never presses Enter.";
         SummaryMic.Text = settings.Microphone == "" ? "Windows default" : settings.Microphone;
         SummaryLanguage.Text = Settings.Languages.First(l => l.Value == settings.Language).Label + (settings.Translate ? " to English" : "");
         SummaryModel.Text = Settings.Models.First(m => m.File == settings.Model).Name;
-        PauseLabel.Text = $"Stop listening after {settings.PauseSeconds:0.0} seconds of silence";
-        if (!capturing) HotkeyButton.Content = settings.Hotkey;
+        PauseLabel.Text = $"{settings.PauseSeconds:0.0} s";
+        HomeKeys.Children.Clear();
+        AddKeys(HomeKeys);
+        if (capturing) return;
+        var keys = new StackPanel { Orientation = Orientation.Horizontal };
+        AddKeys(keys);
+        HotkeyButton.Content = keys;
+    }
+
+    public void RefreshTalk(bool recording, bool busy)
+    {
+        HomeTitle.Text = recording ? "Listening..." : busy ? "Writing it down..." : "Ready when you are";
+        TalkButton.Content = recording ? "\uE73B" : "\uE720";
+        TalkButton.FontSize = recording ? 26 : 36;
+        TalkButton.Background = Brush(recording ? "Live" : "Accent");
+        TalkButton.Foreground = Brush(recording ? "Ink" : "OnAccent");
+        TalkButton.IsEnabled = recording || !busy;
+        System.Windows.Automation.AutomationProperties.SetName(TalkButton, recording ? "Stop" : "Start talking");
+        if (!recording) ShowLevel(0);
+    }
+
+    public void ShowLevel(float level)
+    {
+        // Square root, so normal speech is clearly visible and not only shouting.
+        var size = new DoubleAnimation(1.2 + Math.Min(1, Math.Sqrt(level) * 1.3) * 0.4, TimeSpan.FromMilliseconds(120));
+        LevelScale.BeginAnimation(ScaleTransform.ScaleXProperty, size);
+        LevelScale.BeginAnimation(ScaleTransform.ScaleYProperty, size);
+    }
+
+    Brush Brush(string name) => (Brush)FindResource(name);
+
+    void AddKeys(Panel panel)
+    {
+        foreach (var key in settings.Hotkey.Split('+'))
+            panel.Children.Add(new Border { Style = (Style)FindResource("Key"), Child = new TextBlock { Text = key, FontSize = 13, FontWeight = FontWeights.SemiBold } });
     }
 
     void Save()
@@ -72,6 +121,7 @@ partial class MainWindow : Window
     {
         for (var i = 0; i < Pages.Children.Count; i++)
             Pages.Children[i].Visibility = i == Nav.SelectedIndex ? Visibility.Visible : Visibility.Collapsed;
+        Pages.BeginAnimation(OpacityProperty, new DoubleAnimation(0.3, 1, TimeSpan.FromMilliseconds(140)));
         StopMeter();
         if (Nav.SelectedIndex == 2) RefreshModels(); // a model may have been downloaded by talking
     }
@@ -86,6 +136,15 @@ partial class MainWindow : Window
     }
 
     void ClearTryClick(object sender, RoutedEventArgs e) => TryBox.Clear();
+
+    void TryChanged(object sender, TextChangedEventArgs e)
+    {
+        TryHint.Visibility = TryBox.Text == "" ? Visibility.Visible : Visibility.Collapsed;
+        ClearTry.Visibility = TryBox.Text == "" ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void OpenVoiceClick(object sender, RoutedEventArgs e) => ShowPage(1);
+    void OpenModelsClick(object sender, RoutedEventArgs e) => ShowPage(2);
 
     // Voice
 
@@ -125,10 +184,10 @@ partial class MainWindow : Window
         {
             meter = new MicMeter(settings.Microphone, level => Dispatcher.BeginInvoke(() =>
             {
-                if (meter is not null) MeterBar.Value = Math.Max(level * 2, MeterBar.Value * 0.8);
+                if (meter is not null) ShowMeter(Math.Max(Math.Sqrt(level) * 1.3, meterLevel * 0.85));
             }));
-            MeterButton.Content = "Stop test";
-            MeterHint.Text = "Talk now. If the bar doesn't move, pick another microphone.";
+            MeterButton.Content = "Stop";
+            MeterHint.Text = "Talk now. If nothing lights up, pick another microphone.";
         }
         catch (Exception e)
         {
@@ -141,9 +200,16 @@ partial class MainWindow : Window
         if (meter is null) return;
         meter.Stop();
         meter = null;
-        MeterBar.Value = 0;
-        MeterButton.Content = "Test microphone";
-        MeterHint.Text = "Start the test and talk. The bar should move.";
+        ShowMeter(0);
+        MeterButton.Content = "Test";
+        MeterHint.Text = MeterHelp;
+    }
+
+    public void ShowMeter(double level)
+    {
+        meterLevel = level;
+        for (var i = 0; i < MeterBars.Children.Count; i++)
+            ((Border)MeterBars.Children[i]).Background = Brush(i < level * MeterBars.Children.Count ? "Accent" : "Raised");
     }
 
     void LanguageChanged(object sender, SelectionChangedEventArgs e)
@@ -176,42 +242,64 @@ partial class MainWindow : Window
         foreach (var model in Settings.Models)
         {
             var installed = File.Exists(Transcriber.ModelPath(model.File));
-            var button = new Button { VerticalAlignment = VerticalAlignment.Center, MinWidth = 110 };
-            DockPanel.SetDock(button, Dock.Right);
-            var note = new TextBlock { Style = (Style)FindResource("Hint"), Text = $"{model.Note}. {model.Size}" + (installed ? ", downloaded." : ".") };
-
-            if (downloading == model.File)
-            {
-                button.Content = "Downloading";
-                button.IsEnabled = false;
-                downloadText = note;
-            }
-            else if (installed)
-            {
-                button.Content = "Delete";
-                button.IsEnabled = model.File != settings.Model && !controller.Busy;
-                button.Click += (_, _) => DeleteModel(model);
-            }
-            else
-            {
-                button.Content = "Download";
-                button.IsEnabled = downloading is null;
-                button.Click += (_, _) => DownloadModel(model);
-            }
+            var used = model.File == settings.Model;
 
             var info = new StackPanel();
-            info.Children.Add(new TextBlock { Style = (Style)FindResource("Label"), Text = model.Name });
-            info.Children.Add(note);
-            var radio = new RadioButton { GroupName = "Model", Content = info, IsChecked = model.File == settings.Model, Margin = new Thickness(0, 0, 16, 0) };
+            info.Children.Add(new TextBlock { Style = (Style)FindResource("Label"), FontSize = 15, Text = model.Name });
+            info.Children.Add(new TextBlock { Style = (Style)FindResource("Hint"), Text = $"{model.Note}, {model.Size}" });
+            var scores = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 9, 0, 0) };
+            scores.Children.Add(Score("Speed", model.Speed));
+            scores.Children.Add(Score("Accuracy", model.Accuracy));
+            info.Children.Add(scores);
+
+            var radio = new RadioButton { Style = (Style)FindResource("Choice"), GroupName = "Model", Content = info, IsChecked = used, Margin = new Thickness(0, 0, 18, 0) };
+            System.Windows.Automation.AutomationProperties.SetName(radio, model.Name);
             radio.Checked += (_, _) => { settings.Model = model.File; Save(); RefreshModels(); };
 
+            var action = ModelAction(model, installed, used);
+            DockPanel.SetDock(action, Dock.Right);
             var row = new DockPanel();
-            row.Children.Add(button);
+            row.Children.Add(action);
             row.Children.Add(radio);
-            var card = new Border { Style = (Style)FindResource("Card"), Child = row };
-            if (model.File == settings.Model) card.SetResourceReference(Border.BorderBrushProperty, "AccentFillColorDefaultBrush");
-            ModelList.Children.Add(card);
+            ModelList.Children.Add(new Border
+            {
+                Style = (Style)FindResource("Group"), Padding = new Thickness(18, 14, 18, 14), Margin = new Thickness(0, 0, 0, 10),
+                BorderThickness = new Thickness(1), BorderBrush = Brush(used ? "Accent" : "Panel"), Child = row,
+            });
         }
+    }
+
+    FrameworkElement ModelAction(Model model, bool installed, bool used)
+    {
+        if (downloading == model.File)
+        {
+            downloadText = new TextBlock { Text = "Starting...", HorizontalAlignment = HorizontalAlignment.Right };
+            downloadBar = new ProgressBar { Width = 130, Height = 6, Margin = new Thickness(0, 7, 0, 0), Foreground = Brush("Accent"), Background = Brush("Raised") };
+            return new StackPanel { VerticalAlignment = VerticalAlignment.Center, Children = { downloadText, downloadBar } };
+        }
+        if (used && installed)
+            return new TextBlock { Text = "In use", Foreground = Brush("Accent"), FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center };
+
+        var button = new Button
+        {
+            Style = (Style)FindResource(installed ? "Bare" : used ? "Primary" : "Quiet"), Content = installed ? "Delete" : "Download",
+            VerticalAlignment = VerticalAlignment.Center, IsEnabled = installed ? !controller.Busy : downloading is null,
+        };
+        button.Click += (_, _) => { if (installed) DeleteModel(model); else DownloadModel(model); };
+        return button;
+    }
+
+    StackPanel Score(string name, int score)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 26, 0) };
+        panel.Children.Add(new TextBlock { Text = name, FontSize = 12, Foreground = Brush("Muted"), Margin = new Thickness(0, 0, 8, 0) });
+        for (var i = 1; i <= 4; i++)
+            panel.Children.Add(new Border
+            {
+                Width = 16, Height = 4, CornerRadius = new CornerRadius(2), Margin = new Thickness(0, 1, 3, 0),
+                VerticalAlignment = VerticalAlignment.Center, Background = Brush(i <= score ? "Ink" : "Line"),
+            });
+        return panel;
     }
 
     async void DownloadModel(Model model)
@@ -223,7 +311,9 @@ partial class MainWindow : Window
         {
             await Transcriber.Download(model.File, percent => Dispatcher.BeginInvoke(() =>
             {
-                if (downloading == model.File && downloadText is not null) downloadText.Text = $"Downloading... {percent}% of {model.Size}";
+                if (downloading != model.File || downloadText is null || downloadBar is null) return;
+                downloadText.Text = $"{percent}%";
+                downloadBar.Value = percent;
             }));
         }
         catch (Exception e) { error = e.Message; }
@@ -313,7 +403,12 @@ partial class MainWindow : Window
 
     // History
 
-    void ShowHistoryHint() => NoHistory.Visibility = controller.History.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+    void ShowHistoryHint()
+    {
+        var empty = controller.History.Count == 0;
+        NoHistory.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        ClearHistory.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+    }
 
     void CopyHistoryClick(object sender, RoutedEventArgs e)
     {
