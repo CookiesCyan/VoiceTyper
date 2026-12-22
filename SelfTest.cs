@@ -50,15 +50,7 @@ static class SelfTest
             }
             else log.Add("typing skipped, the test window has no focus");
 
-            async Task Picture(string name)
-            {
-                await Task.Delay(300);
-                var picture = new RenderTargetBitmap((int)window.Root.ActualWidth, (int)window.Root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
-                picture.Render(window.Root);
-                var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
-                using var file = File.Create(Path.Combine(folder, name + ".png"));
-                encoder.Save(file);
-            }
+            Task Picture(string name) => SavePicture(window.Root, folder, name);
             for (var page = 0; page < 5; page++)
             {
                 window.ShowPage(page);
@@ -75,12 +67,32 @@ static class SelfTest
             window.ShowLevel(0.3f);
             await Picture("recording");
             window.RefreshTalk(recording: false, busy: false);
+
+            foreach (var uninstall in new[] { false, true })
+            {
+                var setup = new SetupWindow(uninstall);
+                setup.Show();
+                await SavePicture(setup.Root, folder, uninstall ? "uninstall" : "setup");
+                setup.ShowDone();
+                await SavePicture(setup.Root, folder, uninstall ? "uninstall-done" : "setup-done");
+                setup.Close();
+            }
         }
         catch (Exception e) { log.Add("error: " + e); }
         try { await PictureOverlay(folder, log); }
         catch (Exception e) { log.Add("overlay error: " + e); }
         File.WriteAllLines(Path.Combine(folder, "out.txt"), log);
         controller.Exit();
+    }
+
+    static async Task SavePicture(FrameworkElement element, string folder, string name)
+    {
+        await Task.Delay(300);
+        var picture = new RenderTargetBitmap((int)element.ActualWidth, (int)element.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        picture.Render(element);
+        var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
+        using var file = File.Create(Path.Combine(folder, name + ".png"));
+        encoder.Save(file);
     }
 
     // Screen pictures of the status bar over a plain window, so nothing else on the screen is captured.

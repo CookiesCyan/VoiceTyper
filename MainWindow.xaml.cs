@@ -385,7 +385,7 @@ partial class MainWindow : Window
         Refresh();
     }
 
-    void StartupClick(object sender, RoutedEventArgs e) => Controller.StartsWithWindows = StartupBox.IsChecked == true;
+    void StartupClick(object sender, RoutedEventArgs e) => Controller.SetStartsWithWindows(StartupBox.IsChecked == true, Environment.ProcessPath!);
 
     void RefreshUpdate()
     {

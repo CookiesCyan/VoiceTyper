@@ -114,19 +114,23 @@ class Controller(Settings settings)
 
     public void SuspendHotkey() => Native.UnregisterHotKey(hotkeyWindow.Handle, 1);
 
-    public static bool StartsWithWindows
+    // The command Windows runs at sign-in, null when that is off.
+    public static string? StartupCommand
     {
         get
         {
             using var key = Registry.CurrentUser.OpenSubKey(RunKey);
-            return key?.GetValue("VoiceTyper") is not null;
+            return key?.GetValue("VoiceTyper") as string;
         }
-        set
-        {
-            using var key = Registry.CurrentUser.CreateSubKey(RunKey);
-            if (value) key.SetValue("VoiceTyper", $"\"{Environment.ProcessPath}\" --tray");
-            else key.DeleteValue("VoiceTyper", false);
-        }
+    }
+
+    public static bool StartsWithWindows => StartupCommand is not null;
+
+    public static void SetStartsWithWindows(bool on, string exe)
+    {
+        using var key = Registry.CurrentUser.CreateSubKey(RunKey);
+        if (on) key.SetValue("VoiceTyper", $"\"{exe}\" --tray");
+        else key.DeleteValue("VoiceTyper", false);
     }
 
     public async void Toggle()

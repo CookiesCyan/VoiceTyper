@@ -38,4 +38,7 @@ jobs:
         run: dotnet publish VoiceTyper.csproj -c Release -o publish -p:ReleaseUrl="https://api.github.com/repos/$GITHUB_REPOSITORY/releases/latest"
       - name: Publish
         if: steps.version.outputs.released == 'false'
-        run: gh release create "${{ steps.version.outputs.tag }}" publish/VoiceTyper.exe --target "$GITHUB_SHA" --title "${{ steps.version.outputs.tag }}" --generate-notes
+        # The setup is the same exe. It installs itself when its name starts with VoiceTyperSetup.
+        run: |
+          cp publish/VoiceTyper.exe publish/VoiceTyperSetup.exe
+          gh release create "${{ steps.version.outputs.tag }}" publish/VoiceTyper.exe publish/VoiceTyperSetup.exe --target "$GITHUB_SHA" --title "${{ steps.version.outputs.tag }}" --generate-notes
