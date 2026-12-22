@@ -1,0 +1,49 @@
+<Window x:Class="VoiceTyper.SetupWindow" x:ClassModifier="internal"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Voice Typer Setup" Width="500" SizeToContent="Height" ResizeMode="CanMinimize"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="14">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Theme.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
+    <Border x:Name="Root" Background="{StaticResource Page}" TextElement.Foreground="{StaticResource Ink}" Padding="32,28">
+        <StackPanel>
+            <Grid Width="76" Height="76">
+                <Ellipse x:Name="Badge" Fill="{StaticResource Accent}" />
+                <TextBlock x:Name="Glyph" Text="&#xE720;" Style="{StaticResource Icon}" FontSize="32" Foreground="{StaticResource OnAccent}" HorizontalAlignment="Center" />
+            </Grid>
+            <TextBlock x:Name="Heading" FontSize="24" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,16,0,0" />
+            <TextBlock x:Name="Message" Style="{StaticResource Hint}" TextAlignment="Center" Margin="0,6,0,22" />
+            <Border x:Name="Options" Style="{StaticResource Group}" Margin="0,0,0,22">
+                <StackPanel>
+                    <Border Style="{StaticResource Row}">
+                        <CheckBox x:Name="First" Style="{StaticResource Switch}">
+                            <StackPanel>
+                                <TextBlock x:Name="FirstLabel" Style="{StaticResource Label}" />
+                                <TextBlock x:Name="FirstHint" Style="{StaticResource Hint}" />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                    <Border x:Name="SecondRow" Style="{StaticResource NextRow}">
+                        <CheckBox x:Name="Second" Style="{StaticResource Switch}">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="Start with Windows" />
+                                <TextBlock Style="{StaticResource Hint}" Text="Starts hidden near the clock." />
+                            </StackPanel>
+                        </CheckBox>
+                    </Border>
+                </StackPanel>
+            </Border>
+            <ProgressBar x:Name="Progress" IsIndeterminate="True" Height="4" Margin="0,0,0,24" Visibility="Collapsed"
+                         Foreground="{StaticResource Accent}" Background="{StaticResource Raised}" />
+            <DockPanel x:Name="Buttons">
+                <Button x:Name="CancelButton" DockPanel.Dock="Left" Style="{StaticResource Quiet}" Content="Cancel" Width="120" Height="40" IsCancel="True" Click="CancelClick" />
+                <Button x:Name="MainButton" Style="{StaticResource Primary}" Height="40" Margin="10,0,0,0" IsDefault="True" Click="MainClick" />
+            </DockPanel>
+        </StackPanel>
+    </Border>
+</Window>
