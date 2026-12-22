@@ -4,7 +4,8 @@ using System.Windows.Forms;
 namespace VoiceTyper;
 
 record Option(string Label, string Value);
-record Model(string Name, string Size, string Note, string File);
+// Speed and Accuracy go from 1 to 4.
+record Model(string Name, string Size, string Note, string File, int Speed, int Accuracy);
 
 record Hotkey(uint Modifiers, Keys Key)
 {
@@ -40,10 +41,10 @@ class Settings
 
     public static readonly Model[] Models =
     [
-        new("Tiny", "32 MB", "Fastest, makes more mistakes", "ggml-tiny-q5_1.bin"),
-        new("Base", "60 MB", "Good balance, recommended", "ggml-base-q5_1.bin"),
-        new("Small", "190 MB", "More accurate, a bit slower", "ggml-small-q5_1.bin"),
-        new("Large v3 Turbo", "575 MB", "Most accurate, slow on most PCs", "ggml-large-v3-turbo-q5_0.bin"),
+        new("Tiny", "32 MB", "For slow PCs", "ggml-tiny-q5_1.bin", 4, 1),
+        new("Base", "60 MB", "Good for most people", "ggml-base-q5_1.bin", 3, 2),
+        new("Small", "190 MB", "Fewer mistakes", "ggml-small-q5_1.bin", 2, 3),
+        new("Large v3 Turbo", "575 MB", "For fast PCs", "ggml-large-v3-turbo-q5_0.bin", 1, 4),
     ];
 
     public static readonly Option[] Languages =

@@ -50,16 +50,31 @@ static class SelfTest
             }
             else log.Add("typing skipped, the test window has no focus");
 
-            for (var page = 0; page < 5; page++)
+            async Task Picture(string name)
             {
-                window.ShowPage(page);
                 await Task.Delay(300);
                 var picture = new RenderTargetBitmap((int)window.Root.ActualWidth, (int)window.Root.ActualHeight, 96, 96, PixelFormats.Pbgra32);
                 picture.Render(window.Root);
                 var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
-                using var file = File.Create(Path.Combine(folder, $"page{page}.png"));
+                using var file = File.Create(Path.Combine(folder, name + ".png"));
                 encoder.Save(file);
             }
+            for (var page = 0; page < 5; page++)
+            {
+                window.ShowPage(page);
+                await Picture($"page{page}");
+            }
+            controller.History.Clear();
+            await Picture("history-empty");
+            window.ShowPage(1);
+            window.ShowMeter(0.6);
+            await Picture("meter");
+            window.ShowPage(0);
+            window.TryBox.Clear();
+            window.RefreshTalk(recording: true, busy: true);
+            window.ShowLevel(0.3f);
+            await Picture("recording");
+            window.RefreshTalk(recording: false, busy: false);
         }
         catch (Exception e) { log.Add("error: " + e); }
         try { await PictureOverlay(folder, log); }

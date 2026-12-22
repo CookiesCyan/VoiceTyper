@@ -43,6 +43,7 @@ class Controller(Settings settings)
     public bool Recording => recorder is not null;
     public ObservableCollection<HistoryItem> History { get; } = [];
     public event Action? StateChanged;
+    public event Action<float>? Level;
 
     public void Start()
     {
@@ -138,7 +139,11 @@ class Controller(Settings settings)
         try
         {
             recorder = new Recorder(settings.Microphone, settings.PauseSeconds);
-            recorder.Level += level => overlay.Dispatcher.BeginInvoke(() => overlay.PushLevel(level));
+            recorder.Level += level => overlay.Dispatcher.BeginInvoke(() =>
+            {
+                overlay.PushLevel(level);
+                Level?.Invoke(level);
+            });
             var recording = recorder.Record();
             overlay.ShowStatus(Status.Listening, "Listening", $"{settings.Hotkey} to stop");
             StateChanged?.Invoke();
