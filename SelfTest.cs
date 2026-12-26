@@ -88,7 +88,7 @@ static class SelfTest
     static async Task SavePicture(FrameworkElement element, string folder, string name)
     {
         await Task.Delay(300);
-        var picture = new RenderTargetBitmap((int)element.ActualWidth, (int)element.ActualHeight, 96, 96, PixelFormats.Pbgra32);
+        var picture = new RenderTargetBitmap((int)element.ActualWidth * 2, (int)element.ActualHeight * 2, 192, 192, PixelFormats.Pbgra32);
         picture.Render(element);
         var encoder = new PngBitmapEncoder { Frames = { BitmapFrame.Create(picture) } };
         using var file = File.Create(Path.Combine(folder, name + ".png"));
